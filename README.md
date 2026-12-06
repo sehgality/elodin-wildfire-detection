@@ -114,6 +114,25 @@ Full reproducer, debug-dump analysis, and the exact crash site in `lower_concate
 
 Filed upstream as [elodin-sys/elodin#1007](https://github.com/elodin-sys/elodin/issues/1007).
 
+## Update: Elodin v0.22.0 migration (December 2026)
+
+Elodin shipped two releases after the Cranelift fix landed, each changing how the LWIR thermal camera is configured.
+
+**Resolved:** the Cranelift crash under `N_DRONES>1` documented below was fixed upstream in v0.21.1 (elodin-sys/elodin#1007). Multi-drone is unblocked on the SDK side.
+
+**v0.21.1 regression:** this same release broke LWIR thermal detection. `sensor_camera`'s max red-channel pixel value stayed flat at ~78 across an entire flight regardless of the drone's distance to the heat source. Confirmed by reverting to v0.20.0, where detection worked normally. Reported to the Elodin team.
+
+**v0.22.0:** the sensor_camera API changed again, this time intentionally. The LWIR effect's parameters (scene temperatures, detector noise, auto-gain control) moved from hardcoded Rust defaults to a fully Python-configurable `effect_params` dict (elodin-sys/elodin PR #1020). Migrated `sim.py` to the new schema -- `sensor_camera` now runs without error.
+
+**Current blocker:** after migrating, `thermal_tag` -- the call that marks an entity as a heat source for the LWIR camera -- no longer appears to composite any heat into the rendered frame. Ruled out before reporting:
+- Call signature matches the current docs exactly.
+- The heat-source entity has a bound visual mesh (same schematic pattern that worked on v0.20.0).
+- Occlusion by scene geometry (a new documented behavior in v0.22.0) -- tested by placing the heat source in open air and flying the drone to within 0.10m, still no signal.
+- Temperature value (tested 800C and 5000C) -- no change.
+- Camera auto-gain mode (tested both `auto` and a tightly-bounded `manual` window) -- no change.
+
+Reported upstream with the full repro. This is the current state of the single-drone pipeline on v0.22.0: camera config works, thermal tagging does not.
+
 ## Debugging methodology
 
 Every non-trivial change here (feature or fix) went through the same loop. Build a minimal unit-test harness that imports the real source files under a stubbed `elodin` module. Verify the behavior in isolation, which includes feeding the test the *broken* input first to confirm the test actually catches the failure and not just that it passes. Then validate against real multi-trial `elodin run` batches. Every bug I found inside Elodin itself was root-caused by reading Elodin's own Rust source (`libs/nox-py/src/`, `libs/monte-carlo/src/`, `libs/s10/src/`, `libs/cranelift-mlir/src/`) at the installed `v0.20.0` tag, not from guessing.
