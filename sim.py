@@ -15,6 +15,46 @@ import telemetry
 from config import Config
 from schematic import build as build_schematic
 
+# LWIR sensor_camera config (new in v0.21.1+ per elodin-sys/elodin PR #1020).
+# Adapted from falcon9 example, tuned for wildfire detection (cooler ground).
+IR_CAM_EFFECT_PARAMS = {
+    "palette": "white_hot",
+    "t_air_c": 30.0,
+    "t_sky_zenith_c": -50.0,
+    "t_base_c": 25.0,
+    "sun_gain": 10.0,
+    "transmission_km": 8.0,
+    "clutter_sigma_c": 1.5,
+    "clutter_scale_m": 8.0,
+    "clutter_gain": 0.5,
+    "clutter_octaves": 4,
+    "dde": 0.6,
+    "mtf_blur_px": 0.65,
+    "vignette": 0.1,
+    "sky_offset_dn": 2.0,
+    "temporal_noise_sigma_dn": 2.526,
+    "column_fpn_sigma_dn": 0.25,
+    "dead_pixel_ppm": 0.0,
+    "agc": {
+        "mode": "auto",
+        "min_c": 20.0,
+        "max_c": 80.0,
+        "gamma": 1.0,
+        "low": 0.01,
+        "high": 0.99,
+        "target_median": 0.35,
+        "hot_tail_median": 0.5,
+        "smoothing": 0.9,
+        "min_span_c": 2.0,
+        "max_span_c": 120.0,
+        "gamma_range": [0.25, 4.0],
+        "min_ground_fraction": 0.02,
+        "stats_range_c": [-60.0, 140.0],
+        "update_hz": 10.0,
+    },
+}
+
+
 BodyThrust = ty.Annotated[
     el.SpatialForce,
     el.Component(
@@ -224,8 +264,9 @@ def world() -> tuple[el.World, list[str]]:
             rot_offset=[0.0, 90.0, 0.0],  # steeper pitch
             format="rgba",
             effect="lwir",
-            effect_params={"palette": "white_hot"},
+            effect_params=IR_CAM_EFFECT_PARAMS,
             fps=30.0,
+            ev100=11.6,
             create_frustum=True,
             frustums_color=[1.0, 0.0, 0.0, 1.0],
             projection_color=[0.0, 1.0, 0.0, 1.0],
