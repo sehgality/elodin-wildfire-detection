@@ -140,3 +140,13 @@ Every non-trivial change here (feature or fix) went through the same loop. Build
 ## Built with
 
 [Elodin](https://github.com/elodin-sys/elodin): open-source aerospace/robotics simulation SDK.
+
+## Update: Traced the thermal pipeline in Elodin's own source (December 2026)
+
+Cloned elodin-sys/elodin and read through the full thermal-tagging pipeline: `world_builder.rs` (the `thermal_tag` call), `sensor_camera.rs` (entity matching, color encoding, camera setup), and `sensor_output.wgsl` (the shader blend). The logic traces cleanly from the Python `thermal_tag()` call all the way to the GPU shader.
+
+Pulled the matching predicate, color encoding, and blend math out verbatim into a standalone, dependency-free Rust file (`investigation/thermal_tag_logic_check.rs`) and ran it against our exact values (`heat_source` at 800°C, emissivity 0.95). It confirms the entity match succeeds and the encode/blend math produces a pixel ~730°C hotter than background — on paper this should render as a clearly visible hot target.
+
+That narrows the regression to runtime behavior, specifically `spawn_thermal_mask_proxies()` in `sensor_camera.rs` (lines ~1130-1192), the function that walks the Bevy entity hierarchy each frame to find and tag the proxy mesh. It's the one function in the whole thermal pipeline with zero test coverage — `sensor_camera.rs` has 20 unit tests, none of which touch it.
+
+Tried to get a live runtime trace by compiling and running `elodin-editor` directly, but hit a wall: it has an unconditional dependency on `bevy-cesium`, which requires building CesiumGS/cesium-native from source via CMake + vcpkg, and that build needs network access to several hosts that are blocked in this environment. Didn't push further on that since the standalone verification above already gives high confidence on where the bug lives.
